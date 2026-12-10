@@ -5,10 +5,10 @@
     .minimum_zig_version = "0.18.0-dev.1727+dc7c69682",
 
     .dependencies = .{
-        // The build of FFmpeg 9.1 that the bindings wrap. It stands beside
-        // this repository until it has a place on the forge.
+        // The build of FFmpeg 9.1 that the bindings wrap.
         .ffmpeg = .{
-            .path = "../ffmpeg",
+            .url = "git+https://github.com/gro-a-tog/ffmpeg#2447211ee3787fcbc5b9b7dbd8a8b16f3e9fe85e",
+            .hash = "ffmpeg-10.0.0-unreleased+9.1-WyA08J3DgQQHBitewyocASTMl3ufTOcqS4u7fGJQdO6a",
         },
         // Translates FFmpeg's headers to Zig in the build.
         .translate_c = .{
