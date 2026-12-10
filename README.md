@@ -105,7 +105,9 @@ test holds this README to it.
 
 ## Options
 
-They are the options of the build of FFmpeg, passed through to it.
+They are the options of the build of FFmpeg, passed through to it. `zig
+build` takes each on its command line, and a program that fetches the
+bindings gives each to `b.dependency`, as "Use" shows.
 
 | Option | Default | What it does |
 |---|---|---|
@@ -127,6 +129,17 @@ exe.root_module.addImport("ffmpeg", ffmpeg.module("ffmpeg"));
 ```
 
 The module links FFmpeg, so `exe` needs nothing more.
+
+A program sets an option of the table above where it imports the package,
+by the option's name:
+
+```zig
+const ffmpeg = b.dependency("ffmpeg", .{
+    .target = target,
+    .optimize = optimize,
+    .gpl = true,
+});
+```
 
 ## Programs
 
