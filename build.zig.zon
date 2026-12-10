@@ -1,0 +1,27 @@
+.{
+    .name = .zig_ffmpeg,
+    .version = "0.1.0",
+    .fingerprint = 0x63ac381925640a7b,
+    .minimum_zig_version = "0.18.0-dev.1727+dc7c69682",
+
+    .dependencies = .{
+        // The build of FFmpeg 9.1 that the bindings wrap. It stands beside
+        // this repository until it has a place on the forge.
+        .ffmpeg = .{
+            .path = "../ffmpeg",
+        },
+        // Translates FFmpeg's headers to Zig in the build.
+        .translate_c = .{
+            .url = "git+https://github.com/gro-a-tog/translate-c#5dfaca94bf053fc973a483454f4fd447546dbbac",
+            .hash = "translate_c-3.0.0-dev.2-Q_BUWlZoBwBvtJ9IM1BWGY7JfJf5Aea6dnsdwxSVktuU",
+        },
+    },
+    .paths = .{
+        "README.md",
+        "build.zig",
+        "build.zig.zon",
+        "examples",
+        "programs",
+        "src",
+    },
+}
