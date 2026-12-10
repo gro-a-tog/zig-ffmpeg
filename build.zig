@@ -89,6 +89,9 @@ pub fn build(b: *std.Build) void {
     // desktop of whoever runs the tests.
     run_tests.setEnvironmentVariable("WAYLAND_DISPLAY", "no-compositor-serves-this");
     run_tests.removeEnvironmentVariable("DISPLAY");
+    // The tests read the clips and reach a GPU, so a run that passed once
+    // says nothing about the next, and each run asked for is run.
+    run_tests.has_side_effects = true;
     const test_step = b.step("test", "Run the tests of the bindings");
     test_step.dependOn(&run_tests.step);
 
@@ -101,5 +104,6 @@ pub fn build(b: *std.Build) void {
     }) });
     const run_example = b.addRunArtifact(example);
     run_example.setCwd(b.path("."));
+    run_example.has_side_effects = true;
     test_step.dependOn(&run_example.step);
 }
