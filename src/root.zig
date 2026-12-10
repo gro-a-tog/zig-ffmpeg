@@ -41,8 +41,9 @@ pub const ColorSpace = av.ColorSpace;
 pub const ColorRange = av.ColorRange;
 pub const ChannelLayout = av.ChannelLayout;
 
-/// The release of FFmpeg that the package builds, such as "9.1".
-pub const release: []const u8 = build_options.release;
+/// The release of FFmpeg that the program links, such as "n9.1", as the
+/// library itself reports it.
+pub const version = av.version;
 
 /// Whether the build decodes AV1 in software, the option `dav1d`.
 pub const has_dav1d: bool = build_options.dav1d;

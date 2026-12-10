@@ -321,6 +321,16 @@ pub fn channelLayout(layout: c.AVChannelLayout) ChannelLayout {
     };
 }
 
+/// The release of FFmpeg that the program links, such as "n9.1", as the
+/// library itself reports it.
+pub fn version() []const u8 {
+    return std.mem.span(c.av_version_info());
+}
+
+test version {
+    try std.testing.expectEqualStrings("n9.1", version());
+}
+
 test check {
     try std.testing.expectEqual(@as(c_int, 7), try check(7));
     try std.testing.expectError(error.OutOfMemory, check(posix(.NOMEM)));
