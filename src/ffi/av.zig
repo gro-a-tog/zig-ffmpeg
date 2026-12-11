@@ -47,16 +47,12 @@ pub const Error = error{
     Unexpected,
 };
 
-fn tag(comptime a: u8, comptime b: u8, comptime d: u8, comptime e: u8) c_int {
-    return -@as(c_int, @as(c_int, a) | (@as(c_int, b) << 8) | (@as(c_int, d) << 16) | (@as(c_int, e) << 24));
-}
-
 /// The code FFmpeg makes of an error number of the C library.
 pub fn posix(comptime e: std.c.E) c_int {
     return -@as(c_int, @backingInt(e));
 }
 
-pub const eof = tag('E', 'O', 'F', ' ');
+pub const eof: c_int = c.AVERROR_EOF;
 pub const again = posix(.AGAIN);
 
 /// Returns `code` when it reports no failure, and otherwise the error it
@@ -71,17 +67,17 @@ pub fn check(code: c_int) Error!c_int {
         posix(.INVAL) => error.InvalidArgument,
         posix(.NOSYS) => error.Unsupported,
         again => error.FramesPending,
-        tag('I', 'N', 'D', 'A') => error.InvalidData,
-        tag('P', 'A', 'W', 'E'), -0x2bb2afa8 => error.Unsupported,
-        tag(0xF8, 'D', 'E', 'M') => error.DemuxerNotFound,
-        tag(0xF8, 'D', 'E', 'C') => error.DecoderNotFound,
-        tag(0xF8, 'S', 'T', 'R') => error.StreamNotFound,
-        tag(0xF8, 'O', 'P', 'T') => error.OptionNotFound,
-        tag(0xF8, 'P', 'R', 'O') => error.ProtocolNotFound,
-        tag('B', 'U', 'F', 'S') => error.BufferTooSmall,
-        tag('E', 'X', 'T', ' ') => error.External,
-        tag('B', 'U', 'G', '!'), tag('B', 'U', 'G', ' ') => error.Bug,
-        tag('U', 'N', 'K', 'N') => error.Unknown,
+        c.AVERROR_INVALIDDATA => error.InvalidData,
+        c.AVERROR_PATCHWELCOME, c.AVERROR_EXPERIMENTAL => error.Unsupported,
+        c.AVERROR_DEMUXER_NOT_FOUND => error.DemuxerNotFound,
+        c.AVERROR_DECODER_NOT_FOUND => error.DecoderNotFound,
+        c.AVERROR_STREAM_NOT_FOUND => error.StreamNotFound,
+        c.AVERROR_OPTION_NOT_FOUND => error.OptionNotFound,
+        c.AVERROR_PROTOCOL_NOT_FOUND => error.ProtocolNotFound,
+        c.AVERROR_BUFFER_TOO_SMALL => error.BufferTooSmall,
+        c.AVERROR_EXTERNAL => error.External,
+        c.AVERROR_BUG, c.AVERROR_BUG2 => error.Bug,
+        c.AVERROR_UNKNOWN => error.Unknown,
         else => {
             var buffer: [128]u8 = @splat(0);
             _ = c.av_strerror(code, &buffer, buffer.len);
@@ -89,17 +85,6 @@ pub fn check(code: c_int) Error!c_int {
             return error.Unexpected;
         },
     };
-}
-
-comptime {
-    // The codes above are written out: the translation of the macro that
-    // makes the codes with a first byte over 127, such as
-    // AVERROR_DECODER_NOT_FOUND, does not compile. These hold the others
-    // to the headers.
-    std.debug.assert(eof == c.AVERROR_EOF);
-    std.debug.assert(tag('I', 'N', 'D', 'A') == c.AVERROR_INVALIDDATA);
-    std.debug.assert(tag('U', 'N', 'K', 'N') == c.AVERROR_UNKNOWN);
-    std.debug.assert(-0x2bb2afa8 == c.AVERROR_EXPERIMENTAL);
 }
 
 /// The pointer to FFmpeg's struct behind a handle of the bindings.
@@ -335,7 +320,7 @@ test check {
     try std.testing.expectEqual(@as(c_int, 7), try check(7));
     try std.testing.expectError(error.OutOfMemory, check(posix(.NOMEM)));
     try std.testing.expectError(error.InvalidData, check(c.AVERROR_INVALIDDATA));
-    try std.testing.expectError(error.DemuxerNotFound, check(tag(0xF8, 'D', 'E', 'M')));
+    try std.testing.expectError(error.DemuxerNotFound, check(c.AVERROR_DEMUXER_NOT_FOUND));
     try std.testing.expectError(error.Unknown, check(c.AVERROR_UNKNOWN));
 }
 
