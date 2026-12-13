@@ -29,6 +29,9 @@ that builds them.
 - **Convert** a picture to RGBA or NV12 with a `Scaler`, and audio to
   interleaved `f32` at a rate the caller names with a `Resampler`, both into
   buffers the caller owns.
+- **Play sound at another speed** with a `Tempo`, which takes interleaved
+  `f32` and gives it faster or slower at the pitch it has, through FFmpeg's
+  filter `atempo`, from half the speed to a hundred times it.
 - **Decode on a GPU.** `vulkan.Device.init` wraps the caller's Vulkan
   instance, physical device, device and queue families, and a `Decoder` given
   that device decodes H.264, HEVC, AV1 and VP9 on it. `Decoder.acceleration`

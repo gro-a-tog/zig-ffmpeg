@@ -5,7 +5,8 @@
 //! `Decoder` turns the `Packet`s of one stream into `Frame`s, in software
 //! or on a Vulkan device of the caller's. A `Scaler` converts a picture
 //! to RGBA or NV12 and a `Resampler` converts audio to interleaved floats,
-//! both into buffers of the caller's.
+//! both into buffers of the caller's. A `Tempo` plays those floats faster
+//! or slower at the pitch they have.
 //!
 //! FFmpeg allocates what it makes with its own `av_malloc`. A function
 //! takes an allocator only where the bindings themselves allocate, and
@@ -28,6 +29,7 @@ pub const Decoder = @import("ffi/Decoder.zig");
 pub const Frame = @import("ffi/Frame.zig");
 pub const Scaler = @import("ffi/Scaler.zig");
 pub const Resampler = @import("ffi/Resampler.zig");
+pub const Tempo = @import("ffi/Tempo.zig");
 pub const vulkan = @import("ffi/vulkan.zig");
 pub const log = @import("ffi/log.zig");
 

@@ -465,6 +465,130 @@ test "audio converts to interleaved floats at the rate the caller names" {
     try testing.expectEqual(sample_count, drained);
 }
 
+/// The waves in each second of `samples` of one channel at 48000 Hz.
+fn wavesPerSecond(samples: []const f32) f64 {
+    const waves: f64 = @floatFromInt(risingCrossings(samples));
+    const moments: f64 = @floatFromInt(samples.len);
+    return waves * 48000 / moments;
+}
+
+/// Whether `samples` last `expected` moments, within a twentieth of a
+/// second. The filter joins stretches of a twenty-fourth of a second, and
+/// gives up to one of them more or less where a sound starts and ends.
+fn lasts(samples: []const f32, expected: usize) bool {
+    return samples.len >= expected - 2400 and samples.len <= expected + 2400;
+}
+
+/// Runs `samples` of one channel at 48000 Hz through a `Tempo` that starts
+/// at `first` and plays what follows the moment `turn` at `second`, and
+/// returns what comes out. `chunk` is how many floats each read may take.
+fn stretch(samples: []const f32, first: f32, turn: usize, second: f32, chunk: usize) ![]f32 {
+    const gpa = testing.allocator;
+    var tempo: ffmpeg.Tempo = try .init(.{ .sample_rate = 48000, .channel_count = 1, .rate = first });
+    defer tempo.deinit();
+    var result: std.ArrayList(f32) = .empty;
+    errdefer result.deinit(gpa);
+    const buffer = try gpa.alloc(f32, chunk);
+    defer gpa.free(buffer);
+
+    var written: usize = 0;
+    while (written < samples.len) {
+        if (written == turn) try tempo.setRate(second);
+        const end = @min(written + 1024, samples.len);
+        try tempo.write(samples[written..end]);
+        written = end;
+        while (true) {
+            const count = try tempo.read(buffer);
+            if (count == 0) break;
+            try result.appendSlice(gpa, buffer[0..count]);
+        }
+    }
+    try tempo.finish();
+    while (true) {
+        const count = try tempo.read(buffer);
+        if (count == 0) break;
+        try result.appendSlice(gpa, buffer[0..count]);
+    }
+    return result.toOwnedSlice(gpa);
+}
+
+test "sound plays faster and slower at the pitch it has" {
+    const gpa = testing.allocator;
+    // Two seconds of a 440 Hz tone, 96000 samples of one channel.
+    const tone = try resampleFirstChannel("samples/pcm.wav", .{ .sample_rate = 48000, .channel_count = 1 }, 1);
+    defer gpa.free(tone);
+    try testing.expect(tone.len >= 96000 - 64 and tone.len <= 96000 + 64);
+    var peak: f32 = 0;
+    for (tone) |sample| peak = @max(peak, @abs(sample));
+
+    // At the file's own rate what comes out is as long as what went in.
+    const same = try stretch(tone, 1, 0, 1, 4096);
+    defer gpa.free(same);
+    try testing.expect(lasts(same, 96000));
+    try testing.expectApproxEqAbs(440, wavesPerSecond(same), 2);
+
+    // Twice as fast, the tone lasts one second and is still at 440 Hz. A
+    // sound played faster by taking every other sample would be as long
+    // and have 880 waves.
+    const fast = try stretch(tone, 2, 0, 2, 4096);
+    defer gpa.free(fast);
+    try testing.expect(lasts(fast, 48000));
+    try testing.expectApproxEqAbs(440, wavesPerSecond(fast), 2);
+    var fast_peak: f32 = 0;
+    for (fast) |sample| fast_peak = @max(fast_peak, @abs(sample));
+    try testing.expectApproxEqAbs(peak, fast_peak, 0.02);
+
+    // Half as fast, it lasts four seconds.
+    const slow = try stretch(tone, 0.5, 0, 0.5, 4096);
+    defer gpa.free(slow);
+    try testing.expect(lasts(slow, 192000));
+    try testing.expectApproxEqAbs(440, wavesPerSecond(slow), 2);
+
+    // A rate set halfway plays the first second as it is and the second
+    // in half a second.
+    const turned = try stretch(tone, 1, 48128, 2, 4096);
+    defer gpa.free(turned);
+    try testing.expect(lasts(turned, 72000));
+    try testing.expectApproxEqAbs(440, wavesPerSecond(turned), 2);
+
+    // A buffer shorter than what the filter has ready takes it in parts.
+    const parts = try stretch(tone, 2, 0, 2, 64);
+    defer gpa.free(parts);
+    try testing.expectEqualSlices(f32, fast, parts);
+
+    // Two channels stay two, each moment with both.
+    var stereo: ffmpeg.Tempo = try .init(.{ .sample_rate = 48000, .channel_count = 2, .rate = 2 });
+    defer stereo.deinit();
+    const pairs = try gpa.alloc(f32, 9600 * 2);
+    defer gpa.free(pairs);
+    for (0..9600) |moment| {
+        pairs[moment * 2] = tone[moment];
+        pairs[moment * 2 + 1] = -tone[moment];
+    }
+    try stereo.write(pairs);
+    try stereo.finish();
+    var out: [4096]f32 = undefined;
+    var moments: usize = 0;
+    while (true) {
+        const count = try stereo.read(&out);
+        if (count == 0) break;
+        for (0..count) |moment| try testing.expectApproxEqAbs(out[moment * 2], -out[moment * 2 + 1], 1e-6);
+        moments += count;
+    }
+    try testing.expect(moments >= 4800 - 2400 and moments <= 4800 + 2400);
+}
+
+test "a rate that the filter does not play is refused" {
+    try testing.expect(ffmpeg.Tempo.isPlayable(0.5) and ffmpeg.Tempo.isPlayable(100));
+    try testing.expect(!ffmpeg.Tempo.isPlayable(0.25) and !ffmpeg.Tempo.isPlayable(0) and !ffmpeg.Tempo.isPlayable(std.math.nan(f32)));
+    try testing.expectError(error.InvalidArgument, ffmpeg.Tempo.init(.{ .sample_rate = 48000, .channel_count = 2, .rate = 0.25 }));
+    try testing.expectError(error.InvalidArgument, ffmpeg.Tempo.init(.{ .sample_rate = 0, .channel_count = 2 }));
+    var tempo: ffmpeg.Tempo = try .init(.{ .sample_rate = 48000, .channel_count = 2 });
+    defer tempo.deinit();
+    try testing.expectError(error.InvalidArgument, tempo.setRate(200));
+    try tempo.setRate(1.5);
+}
+
 test "a file reads from a reader that hands out one byte at a time" {
     const gpa = testing.allocator;
     var expected: Expected = try .load();
