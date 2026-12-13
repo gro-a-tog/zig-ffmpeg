@@ -57,6 +57,8 @@ pub const Device = struct {
     handle: *Handle,
     /// The lists of extension names FFmpeg keeps pointers to.
     names: []const [*:0]const u8,
+    /// The caller's queue lock, where FFmpeg's callbacks find it.
+    shared: ?*Shared = null,
     gpa: ?Allocator,
 
     pub const Handle = opaque {};
@@ -77,7 +79,35 @@ pub const Device = struct {
         /// `video_decode`, and FFmpeg takes the codecs of that family
         /// from the physical device.
         queue_families: []const QueueFamily,
+        /// The caller's lock on each queue, which FFmpeg then takes
+        /// around every submission in place of a lock of its own, so that
+        /// the caller and FFmpeg can submit to one queue. Null leaves
+        /// FFmpeg its own locks, and the caller then submits to no queue
+        /// of a family it lists here.
+        queue_lock: ?QueueLock = null,
     };
+
+    /// A lock on the queues of the device that the caller and FFmpeg
+    /// share. FFmpeg calls both from its decoding threads.
+    pub const QueueLock = struct {
+        /// Passed back to both functions. It outlives the device.
+        context: ?*anyopaque,
+        lock: *const fn (context: ?*anyopaque, queue_family: u32, index: u32) void,
+        unlock: *const fn (context: ?*anyopaque, queue_family: u32, index: u32) void,
+    };
+
+    /// What `user_opaque` of the device context points at.
+    const Shared = struct { queue_lock: QueueLock };
+
+    fn lockQueue(context: [*c]c.AVHWDeviceContext, queue_family: u32, index: u32) callconv(.c) void {
+        const shared: *const Shared = @ptrCast(@alignCast(context.*.user_opaque.?));
+        shared.queue_lock.lock(shared.queue_lock.context, queue_family, index);
+    }
+
+    fn unlockQueue(context: [*c]c.AVHWDeviceContext, queue_family: u32, index: u32) callconv(.c) void {
+        const shared: *const Shared = @ptrCast(@alignCast(context.*.user_opaque.?));
+        shared.queue_lock.unlock(shared.queue_lock.context, queue_family, index);
+    }
 
     /// Wraps a device of the caller's, which outlives this and every
     /// decoder on it. FFmpeg destroys nothing the caller made. `gpa`
@@ -119,8 +149,18 @@ pub const Device = struct {
             };
         }
         context.nb_qf = @intCast(wrapped.queue_families.len);
+        var shared: ?*Shared = null;
+        errdefer if (shared) |made| gpa.destroy(made);
+        if (wrapped.queue_lock) |queue_lock| {
+            shared = try gpa.create(Shared);
+            shared.?.* = .{ .queue_lock = queue_lock };
+            const device_context: *c.AVHWDeviceContext = @ptrCast(@alignCast(reference_.?.data));
+            device_context.user_opaque = shared;
+            context.lock_queue = &lockQueue;
+            context.unlock_queue = &unlockQueue;
+        }
         _ = try av.check(c.av_hwdevice_ctx_init(reference_));
-        return .{ .handle = av.handleOf(Handle, reference_.?), .names = names, .gpa = gpa };
+        return .{ .handle = av.handleOf(Handle, reference_.?), .names = names, .shared = shared, .gpa = gpa };
     }
 
     /// Has FFmpeg load Vulkan and make a device of its own, with every
@@ -137,7 +177,10 @@ pub const Device = struct {
     pub fn deinit(device: *Device) void {
         var reference_: ?*c.AVBufferRef = av.raw(c.AVBufferRef, device.handle);
         c.av_buffer_unref(&reference_);
-        if (device.gpa) |gpa| gpa.free(device.names);
+        if (device.gpa) |gpa| {
+            gpa.free(device.names);
+            if (device.shared) |shared| gpa.destroy(shared);
+        }
         device.* = undefined;
     }
 
@@ -197,6 +240,13 @@ pub const Picture = struct {
     frames: *FramesHandle,
     width: u32,
     height: u32,
+    /// The size of each image, which is the picture's rounded up to the
+    /// blocks the codec works in: 1088 rows for a picture of 1080 in
+    /// H.264. The picture is the top-left part of the image, so a caller
+    /// that samples the image samples `width / image_width` of it across
+    /// and `height / image_height` down.
+    image_width: u32,
+    image_height: u32,
     /// The layout the picture would have in memory, which says what the
     /// planes of the images hold: `nv12` for 8 bits, `p010le` for 10.
     software_format: av.PixelFormat,
@@ -302,6 +352,8 @@ pub fn pictureOf(handle: *Frame.Handle) ?Picture {
         .frames = av.handleOf(Picture.FramesHandle, frames),
         .width = @intCast(frame.width),
         .height = @intCast(frame.height),
+        .image_width = @intCast(frames.width),
+        .image_height = @intCast(frames.height),
         .software_format = @fromBackingInt(frames.sw_format),
         .image_count = image_count,
         .usage = @intCast(vulkan_frames.usage),

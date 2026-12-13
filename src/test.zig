@@ -7,6 +7,7 @@ const std = @import("std");
 const testing = std.testing;
 const Md5 = std.crypto.hash.Md5;
 const ffmpeg = @import("root.zig");
+const CountedLock = @import("ffi/CountedLock.zig");
 const SlowReader = @import("ffi/SlowReader.zig");
 
 /// A demuxer and a decoder of one of its streams, and the loop between
@@ -639,6 +640,9 @@ test "H.264 decodes on a Vulkan device of the caller's, to the pictures of the s
         const picture = frame.vulkan().?;
         try testing.expectEqual(320, picture.width);
         try testing.expectEqual(240, picture.height);
+        // H.264 codes whole macroblocks of 16 samples.
+        try testing.expectEqual(320, picture.image_width);
+        try testing.expectEqual(240, picture.image_height);
         try testing.expectEqual(ffmpeg.PixelFormat.nv12, picture.software_format);
         try testing.expect(picture.image_count >= 1);
         picture.lock();
@@ -671,6 +675,41 @@ test "H.264 decodes on a Vulkan device of the caller's, to the pictures of the s
     try testing.expect(try fallback.next());
     try testing.expect(!fallback.frame.isHardware());
     try testing.expectEqual(@as(?ffmpeg.vulkan.Picture, null), fallback.frame.vulkan());
+}
+
+test "FFmpeg takes the caller's lock around each submission to a queue" {
+    if (!ffmpeg.vulkan.enabled) return error.SkipZigTest;
+    const gpa = testing.allocator;
+
+    var made = ffmpeg.vulkan.Device.create() catch |err| {
+        std.debug.print("no Vulkan device ({t}), so the Vulkan test is skipped\n", .{err});
+        return error.SkipZigTest;
+    };
+    defer made.deinit();
+    var families: [ffmpeg.vulkan.max_queue_families]ffmpeg.vulkan.QueueFamily = undefined;
+    var handles = made.options(&families);
+    var counted: CountedLock = .init;
+    handles.queue_lock = counted.queueLock();
+    {
+        var device: ffmpeg.vulkan.Device = try .init(gpa, handles);
+        defer device.deinit();
+        if (!device.canDecode(.h264)) {
+            std.debug.print("the Vulkan device decodes no H.264, so the Vulkan test is skipped\n", .{});
+            return error.SkipZigTest;
+        }
+        var hardware: Player = try .open("samples/h264_aac.mp4", .video, .{ .vulkan = &device });
+        defer hardware.deinit();
+        try testing.expectEqual(ffmpeg.Decoder.Acceleration.vulkan, hardware.decoder.acceleration);
+        var count: usize = 0;
+        while (try hardware.next()) count += 1;
+        try testing.expectEqual(50, count);
+    }
+    // Each picture is at least one submission, and every lock was given
+    // back by the time the decoder and the device are gone.
+    const lock_count = counted.lock_count.load(.monotonic);
+    try testing.expect(lock_count >= 50);
+    try testing.expectEqual(lock_count, counted.unlock_count.load(.monotonic));
+    try testing.expect(!counted.is_held.load(.monotonic));
 }
 
 test "the example of the README is the one that compiles" {
