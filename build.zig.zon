@@ -2,7 +2,7 @@
     .name = .zig_ffmpeg,
     .version = "0.1.0",
     .fingerprint = 0x63ac381925640a7b,
-    .minimum_zig_version = "0.18.0-dev.1727+dc7c69682",
+    .minimum_zig_version = "0.18.0-dev.1823+397917c62",
 
     .dependencies = .{
         // The build of FFmpeg 9.1 that the bindings wrap.
@@ -12,8 +12,8 @@
         },
         // Translates FFmpeg's headers to Zig in the build.
         .translate_c = .{
-            .url = "git+https://github.com/gro-a-tog/translate-c#eb91110d78d651d06c599538b78e6db47885ce5a",
-            .hash = "translate_c-3.0.0-dev.2-Q_BUWsl8BwDOKKMfDq48eL8dKC42w0Ad38PyO-tZO_Ib",
+            .url = "git+https://github.com/gro-a-tog/translate-c#3e64aa22b9979f78ae591a84e4f70dca56963a93",
+            .hash = "translate_c-3.0.0-dev.2-Q_BUWuZ8BwD6wOIMfsck8MaNPL47KOAAH-SLuNDbFQUc",
         },
     },
     .paths = .{
