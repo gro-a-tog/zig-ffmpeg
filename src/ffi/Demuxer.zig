@@ -44,6 +44,18 @@ pub const Stream = struct {
     frame_count: ?u64,
     /// Bits in each second, when the file says.
     bit_rate: ?u64,
+    /// The language of the stream as the file names it, mostly three
+    /// letters of ISO 639-2 such as "eng". The bytes are the demuxer's.
+    language: ?[]const u8,
+    /// The title the file gives the stream, such as "Commentary". The
+    /// bytes are the demuxer's.
+    title: ?[]const u8,
+    /// Whether the file marks the stream as the one of its kind to play
+    /// when the user chose none.
+    is_default: bool,
+    /// Whether the stream is one picture that belongs to the file, such
+    /// as the cover of a song, and not a video.
+    is_attached_picture: bool,
     media: Media,
 
     pub const Media = union(av.MediaKind) {
@@ -61,6 +73,10 @@ pub const Stream = struct {
         pixel_format: av.PixelFormat,
         /// The average number of frames in each second.
         frame_rate: ?av.Rational,
+        /// The width of one pixel over its height, as the stream or the
+        /// container says, or null when neither does. A picture shows
+        /// `width` times this wide.
+        sample_aspect_ratio: ?av.Rational,
         /// The degrees to turn a decoded picture clockwise before it is
         /// shown: 0, 90, 180 or 270 for the files a phone writes.
         rotation: u16,
@@ -157,6 +173,13 @@ pub fn duration(demuxer: *const Demuxer) ?std.Io.Duration {
     return av.duration(av.raw(c.AVFormatContext, demuxer.handle).duration, .{ .num = 1, .den = c.AV_TIME_BASE });
 }
 
+/// When the first frame of the file's earliest stream is shown, on the
+/// file's own clock, which need not start at zero: a transport stream's
+/// mostly does not. Null when the file does not say.
+pub fn start(demuxer: *const Demuxer) ?std.Io.Duration {
+    return av.duration(av.raw(c.AVFormatContext, demuxer.handle).start_time, .{ .num = 1, .den = c.AV_TIME_BASE });
+}
+
 pub fn streamCount(demuxer: *const Demuxer) usize {
     return av.raw(c.AVFormatContext, demuxer.handle).nb_streams;
 }
@@ -175,12 +198,17 @@ pub fn stream(demuxer: *const Demuxer, index: usize) Stream {
         .duration = av.duration(st.duration, st.time_base),
         .frame_count = if (st.nb_frames > 0) @intCast(st.nb_frames) else null,
         .bit_rate = if (par.bit_rate > 0) @intCast(par.bit_rate) else null,
+        .language = tag(st.metadata, "language"),
+        .title = tag(st.metadata, "title"),
+        .is_default = (st.disposition & c.AV_DISPOSITION_DEFAULT) != 0,
+        .is_attached_picture = (st.disposition & c.AV_DISPOSITION_ATTACHED_PIC) != 0,
         .media = switch (av.mediaKind(par.codec_type)) {
             .video => .{ .video = .{
                 .width = @intCast(par.width),
                 .height = @intCast(par.height),
                 .pixel_format = @fromBackingInt(par.format),
                 .frame_rate = av.rational(st.avg_frame_rate) orelse av.rational(st.r_frame_rate),
+                .sample_aspect_ratio = av.rational(c.av_guess_sample_aspect_ratio(context, st, null)),
                 .rotation = rotation(par),
                 .color_space = @fromBackingInt(@intCast(par.color_space)),
                 .color_range = @fromBackingInt(@intCast(par.color_range)),
@@ -244,8 +272,8 @@ pub const SeekOptions = struct {
 pub fn seek(demuxer: *Demuxer, time: std.Io.Duration, options: SeekOptions) av.Error!void {
     const context = av.raw(c.AVFormatContext, demuxer.handle);
     const microseconds: i64 = @intCast(@divFloor(time.nanoseconds, std.time.ns_per_us));
-    const start: i64 = if (context.start_time == av.no_timestamp) 0 else context.start_time;
-    const target = microseconds + start;
+    const file_start: i64 = if (context.start_time == av.no_timestamp) 0 else context.start_time;
+    const target = microseconds + file_start;
     const code = switch (options.landing) {
         .before => c.avformat_seek_file(context, -1, std.math.minInt(i64), target, target, 0),
         .after => c.avformat_seek_file(context, -1, target, target, std.math.maxInt(i64), 0),
@@ -274,6 +302,14 @@ fn freeIo(io: *Io) void {
     c.av_freep(@ptrCast(&io.context.buffer));
     var context: ?*c.AVIOContext = io.context;
     c.avio_context_free(&context);
+}
+
+/// The value of `key` in `dictionary`, or null when it is absent or
+/// empty.
+fn tag(dictionary: ?*c.AVDictionary, key: [*:0]const u8) ?[]const u8 {
+    const entry: *const c.AVDictionaryEntry = c.av_dict_get(dictionary, key, null, 0) orelse return null;
+    const value = std.mem.span(@as([*:0]const u8, entry.value));
+    return if (value.len == 0) null else value;
 }
 
 fn rotation(par: *const c.AVCodecParameters) u16 {

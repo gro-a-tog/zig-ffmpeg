@@ -416,6 +416,156 @@ fn risingCrossings(samples: []const f32) usize {
     return count;
 }
 
+test "a file says its tracks, the shape of its pixels and when each stream starts" {
+    var demuxer: ffmpeg.Demuxer = try .openPath(testing.allocator, "samples/described.mkv");
+    defer demuxer.deinit();
+    try testing.expectEqual(3, demuxer.streamCount());
+    const main = demuxer.stream(1);
+    try testing.expectEqualStrings("eng", main.language.?);
+    try testing.expectEqualStrings("Main", main.title.?);
+    try testing.expect(!main.is_default);
+    const commentary = demuxer.stream(2);
+    try testing.expectEqualStrings("deu", commentary.language.?);
+    try testing.expectEqualStrings("Kommentar", commentary.title.?);
+    try testing.expect(commentary.is_default);
+    // The one a player plays when the user chose none.
+    try testing.expectEqual(2, demuxer.bestStream(.audio).?);
+
+    const pictures = demuxer.stream(0);
+    try testing.expectEqual(@as(?[]const u8, null), pictures.title);
+    try testing.expect(!pictures.is_attached_picture);
+    const video = pictures.media.video;
+    try testing.expectEqual(ffmpeg.Rational{ .numerator = 32, .denominator = 27 }, video.sample_aspect_ratio.?);
+    try testing.expectEqual(ffmpeg.PixelFormat.yuv422p10le, video.pixel_format);
+    try testing.expectEqual(10, video.pixel_format.depth());
+    try testing.expectEqual([2]u2{ 1, 0 }, video.pixel_format.chromaShift());
+
+    // The sound starts the file, and the pictures start 13 pictures in.
+    try testing.expectEqual(0, demuxer.start().?.toMilliseconds());
+    try testing.expectEqual(0, main.start.?.toMilliseconds());
+    try testing.expectEqual(520, pictures.start.?.toMilliseconds());
+
+    // A clip of square pixels says so or says nothing.
+    var square: ffmpeg.Demuxer = try .openPath(testing.allocator, "samples/h264_aac.mp4");
+    defer square.deinit();
+    if (square.stream(square.bestStream(.video).?).media.video.sample_aspect_ratio) |shape|
+        try testing.expectEqual(shape.numerator, shape.denominator);
+
+    var song: ffmpeg.Demuxer = try .openPath(testing.allocator, "samples/cover.mp3");
+    defer song.deinit();
+    try testing.expect(song.stream(song.bestStream(.video).?).is_attached_picture);
+    try testing.expect(!song.stream(song.bestStream(.audio).?).is_attached_picture);
+}
+
+test "a decoder counts its frames' times from the stream's start or from the file's" {
+    for ([_]ffmpeg.Decoder.Origin{ .stream, .file }, [_]i64{ 0, 520 }) |origin, first| {
+        var player: Player = try .open("samples/described.mkv", .video, .{ .origin = origin });
+        defer player.deinit();
+        try testing.expect(try player.next());
+        try testing.expectEqual(first, player.frame.time.?.toMilliseconds());
+        try testing.expect(try player.next());
+        try testing.expectEqual(first + 40, player.frame.time.?.toMilliseconds());
+    }
+}
+
+/// Sample `x` of a row of 16-bit samples, the low byte first.
+fn wide(row: []const u8, x: usize) u16 {
+    return std.mem.readInt(u16, row[2 * x ..][0..2], .little);
+}
+
+test "a picture of ten bits converts to planes of sixteen with nothing lost, and to RGBA by the matrix named" {
+    var player: Player = try .open("samples/described.mkv", .video, .{});
+    defer player.deinit();
+    try testing.expect(try player.next());
+    const frame = &player.frame;
+    try testing.expectEqual(ffmpeg.PixelFormat.yuv422p10le, frame.pixelFormat());
+    try testing.expectEqual(ffmpeg.ColorSpace.bt709, frame.colorSpace());
+    try testing.expectEqual(ffmpeg.Rational{ .numerator = 32, .denominator = 27 }, frame.sampleAspectRatio().?);
+    try testing.expectEqual(ffmpeg.ChromaLocation.left, frame.chromaLocation());
+    try testing.expect(!frame.colorTransfer().isHighDynamicRange());
+    try testing.expect(!frame.isInterlaced());
+    try testing.expect(!frame.isCorrupt());
+
+    const Format = ffmpeg.Scaler.Format;
+    const format: Format = .planes(frame.pixelFormat().depth(), frame.pixelFormat().chromaShift());
+    try testing.expectEqual(Format.p210, format);
+    try testing.expectEqual(Format.nv12, Format.planes(8, .{ 1, 1 }));
+    try testing.expectEqual(Format.nv24, Format.planes(8, .{ 0, 0 }));
+    try testing.expectEqual(Format.p012, Format.planes(12, .{ 1, 1 }));
+    try testing.expectEqual(Format.p416, Format.planes(16, .{ 0, 0 }));
+    // FFmpeg has no two planes for 4:1:1 or 4:4:0, and each takes the
+    // smallest layout that loses none of it.
+    try testing.expectEqual(Format.nv16, Format.planes(8, .{ 2, 0 }));
+    try testing.expectEqual(Format.nv24, Format.planes(8, .{ 0, 1 }));
+    try testing.expectEqual([2]u32{ 48, 64 }, format.chromaSize(96, 64));
+    try testing.expectEqual([2]u32{ 49, 33 }, Format.nv12.chromaSize(97, 65));
+    try testing.expectEqual((96 * 64 + 2 * 48 * 64) * 2, format.len(96, 64));
+
+    var scaler: ffmpeg.Scaler = .init(.{});
+    defer scaler.deinit();
+    const deep = try testing.allocator.alloc(u8, format.len(96, 64));
+    defer testing.allocator.free(deep);
+    const picture: ffmpeg.Scaler.Picture = .tight(format, deep, 96, 64);
+    try scaler.convert(frame, picture);
+    // Each sample is the decoder's, in the top ten bits of sixteen.
+    const luma = frame.plane(0);
+    const u = frame.plane(1);
+    const v = frame.plane(2);
+    for (0..64) |y| {
+        const row = picture.planes[0].data[y * picture.planes[0].stride ..];
+        const pairs = picture.planes[1].data[y * picture.planes[1].stride ..];
+        for (0..96) |x| try testing.expectEqual(wide(luma.row(y), x) << 6, wide(row, x));
+        for (0..48) |x| {
+            try testing.expectEqual(wide(u.row(y), x) << 6, wide(pairs, 2 * x));
+            try testing.expectEqual(wide(v.row(y), x) << 6, wide(pairs, 2 * x + 1));
+        }
+    }
+
+    // RGBA, with each pixel's colour differences spread and each sum
+    // rounded. Where the colour differences around a pixel are flat, the
+    // pixel is the BT.709 conversion of its numbers, which the frame
+    // names, and another matrix gives another colour.
+    var accurate: ffmpeg.Scaler = .init(.{ .is_accurate = true });
+    defer accurate.deinit();
+    var rgba: [96 * 64 * 4]u8 = undefined;
+    try accurate.convert(frame, .tight(.rgba, &rgba, 96, 64));
+    var other: [96 * 64 * 4]u8 = undefined;
+    try accurate.convertAs(frame, .{ .color_space = .bt470bg }, .tight(.rgba, &other, 96, 64));
+    var checked: usize = 0;
+    var differing: usize = 0;
+    for (1..63) |y| {
+        var x: usize = 2;
+        while (x < 94) : (x += 2) {
+            const cx = x / 2;
+            const cb = wide(u.row(y), cx);
+            const cr = wide(v.row(y), cx);
+            var is_flat = true;
+            for ([_]usize{ y - 1, y, y + 1 }) |near_y| {
+                for ([_]usize{ cx - 1, cx, cx + 1 }) |near_x| {
+                    if (wide(u.row(near_y), near_x) != cb or wide(v.row(near_y), near_x) != cr) is_flat = false;
+                }
+            }
+            if (!is_flat) continue;
+            const luma_part = (@as(f64, @floatFromInt(wide(luma.row(y), x))) - 64) / 876;
+            const blue_part = (@as(f64, @floatFromInt(cb)) - 512) / 896;
+            const red_part = (@as(f64, @floatFromInt(cr)) - 512) / 896;
+            const expected = [3]f64{
+                luma_part + 1.5748 * red_part,
+                luma_part - 0.1873 * blue_part - 0.4681 * red_part,
+                luma_part + 1.8556 * blue_part,
+            };
+            const pixel = rgba[(y * 96 + x) * 4 ..][0..4];
+            for (expected, pixel[0..3]) |channel, got|
+                try testing.expectApproxEqAbs(std.math.clamp(channel, 0, 1) * 255, @as(f64, @floatFromInt(got)), 1.5);
+            try testing.expectEqual(255, pixel[3]);
+            checked += 1;
+            if (!std.mem.eql(u8, pixel, other[(y * 96 + x) * 4 ..][0..4])) differing += 1;
+        }
+    }
+    try testing.expect(checked > 200);
+    try testing.expect(differing > 100);
+}
+
 test "audio converts to interleaved floats at the rate the caller names" {
     const gpa = testing.allocator;
     // Two seconds of a 440 Hz tone at 44100 Hz become two seconds at
@@ -587,6 +737,32 @@ test "a rate that the filter does not play is refused" {
     defer tempo.deinit();
     try testing.expectError(error.InvalidArgument, tempo.setRate(200));
     try tempo.setRate(1.5);
+}
+
+test "a conversion to RGBA spreads the colour differences from where they lie" {
+    var player: Player = try .open("samples/described.mkv", .video, .{});
+    defer player.deinit();
+    try testing.expect(try player.next());
+    const frame = &player.frame;
+    try testing.expectEqual(ffmpeg.ChromaLocation.left, frame.chromaLocation());
+
+    var scaler: ffmpeg.Scaler = .init(.{ .is_accurate = true });
+    defer scaler.deinit();
+    var named: [96 * 64 * 4]u8 = undefined;
+    try scaler.convert(frame, .tight(.rgba, &named, 96, 64));
+    var left: [96 * 64 * 4]u8 = undefined;
+    try scaler.convertAs(frame, .{ .chroma_location = .left }, .tight(.rgba, &left, 96, 64));
+    var center: [96 * 64 * 4]u8 = undefined;
+    try scaler.convertAs(frame, .{ .chroma_location = .center }, .tight(.rgba, &center, 96, 64));
+    // The frame names the left, so naming it changes nothing.
+    try testing.expectEqualSlices(u8, &named, &left);
+    // In the middle of their two pixels, the colour differences lie half
+    // a pixel further right, and every edge of colour moves with them.
+    var moved: usize = 0;
+    for (0..96 * 64) |pixel| {
+        if (!std.mem.eql(u8, left[pixel * 4 ..][0..3], center[pixel * 4 ..][0..3])) moved += 1;
+    }
+    try testing.expect(moved > 100);
 }
 
 test "a file reads from a reader that hands out one byte at a time" {

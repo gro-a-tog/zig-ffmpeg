@@ -213,7 +213,21 @@ pub const PixelFormat = enum(c_int) {
     yuv422p10le = c.AV_PIX_FMT_YUV422P10LE,
     yuv444p10le = c.AV_PIX_FMT_YUV444P10LE,
     yuv420p12le = c.AV_PIX_FMT_YUV420P12LE,
+    yuv422p12le = c.AV_PIX_FMT_YUV422P12LE,
+    yuv444p12le = c.AV_PIX_FMT_YUV444P12LE,
+    gbrp10le = c.AV_PIX_FMT_GBRP10LE,
+    pal8 = c.AV_PIX_FMT_PAL8,
+    nv16 = c.AV_PIX_FMT_NV16,
+    nv24 = c.AV_PIX_FMT_NV24,
     p010le = c.AV_PIX_FMT_P010LE,
+    p012le = c.AV_PIX_FMT_P012LE,
+    p016le = c.AV_PIX_FMT_P016LE,
+    p210le = c.AV_PIX_FMT_P210LE,
+    p212le = c.AV_PIX_FMT_P212LE,
+    p216le = c.AV_PIX_FMT_P216LE,
+    p410le = c.AV_PIX_FMT_P410LE,
+    p412le = c.AV_PIX_FMT_P412LE,
+    p416le = c.AV_PIX_FMT_P416LE,
     /// A frame on a GPU, as VA-API holds it.
     vaapi = c.AV_PIX_FMT_VAAPI,
     /// A frame on a GPU, as Vulkan holds it. `Frame.vulkan` reads it.
@@ -229,6 +243,35 @@ pub const PixelFormat = enum(c_int) {
     /// Whether the frame is on a GPU and has no bytes to read.
     pub fn isHardware(format: PixelFormat) bool {
         return format == .vulkan or format == .vaapi;
+    }
+
+    /// The bits of one sample of the format's first component: 8 for
+    /// `yuv420p`, 10 for `yuv420p10le`. Zero for a format FFmpeg does not
+    /// describe.
+    pub fn depth(format: PixelFormat) u8 {
+        const description: *const c.AVPixFmtDescriptor = c.av_pix_fmt_desc_get(@backingInt(format)) orelse return 0;
+        return @intCast(description.comp[0].depth);
+    }
+
+    /// How many times the width and the height of the luma are halved
+    /// for the planes of colour differences: 1 and 1 for 4:2:0, 1 and 0
+    /// for 4:2:2, 0 and 0 for 4:4:4 and for a format with none.
+    pub fn chromaShift(format: PixelFormat) [2]u2 {
+        const description: *const c.AVPixFmtDescriptor = c.av_pix_fmt_desc_get(@backingInt(format)) orelse return .{ 0, 0 };
+        return .{ @intCast(description.log2_chroma_w), @intCast(description.log2_chroma_h) };
+    }
+
+    /// Whether the samples are red, green and blue, and not luma and
+    /// colour differences. A format with a palette is.
+    pub fn isRgb(format: PixelFormat) bool {
+        const description: *const c.AVPixFmtDescriptor = c.av_pix_fmt_desc_get(@backingInt(format)) orelse return false;
+        return (description.flags & (c.AV_PIX_FMT_FLAG_RGB | c.AV_PIX_FMT_FLAG_PAL)) != 0;
+    }
+
+    /// Whether a pixel says how opaque it is.
+    pub fn hasAlpha(format: PixelFormat) bool {
+        const description: *const c.AVPixFmtDescriptor = c.av_pix_fmt_desc_get(@backingInt(format)) orelse return false;
+        return (description.flags & c.AV_PIX_FMT_FLAG_ALPHA) != 0;
     }
 };
 
@@ -273,6 +316,62 @@ pub const ColorRange = enum(c_int) {
     limited = c.AVCOL_RANGE_MPEG,
     /// 0 to 255 in 8 bits.
     full = c.AVCOL_RANGE_JPEG,
+    _,
+};
+
+/// Where a sample of the colour differences lies among the samples of
+/// luma it is for, in a frame with fewer of them than of luma.
+pub const ChromaLocation = enum(c_int) {
+    unspecified = c.AVCHROMA_LOC_UNSPECIFIED,
+    /// Level with the left luma sample of its pair and halfway between
+    /// the two rows, as MPEG-2, H.264 and their successors have it.
+    left = c.AVCHROMA_LOC_LEFT,
+    /// In the middle of its four luma samples, as JPEG and MPEG-1 have
+    /// it.
+    center = c.AVCHROMA_LOC_CENTER,
+    /// On the top left luma sample, as BT.2020 has it.
+    top_left = c.AVCHROMA_LOC_TOPLEFT,
+    top = c.AVCHROMA_LOC_TOP,
+    bottom_left = c.AVCHROMA_LOC_BOTTOMLEFT,
+    bottom = c.AVCHROMA_LOC_BOTTOM,
+    _,
+};
+
+/// The curve between a frame's numbers and light.
+pub const ColorTransfer = enum(c_int) {
+    bt709 = c.AVCOL_TRC_BT709,
+    unspecified = c.AVCOL_TRC_UNSPECIFIED,
+    gamma22 = c.AVCOL_TRC_GAMMA22,
+    gamma28 = c.AVCOL_TRC_GAMMA28,
+    smpte170m = c.AVCOL_TRC_SMPTE170M,
+    linear = c.AVCOL_TRC_LINEAR,
+    /// The curve of sRGB.
+    iec61966_2_1 = c.AVCOL_TRC_IEC61966_2_1,
+    bt2020_10 = c.AVCOL_TRC_BT2020_10,
+    bt2020_12 = c.AVCOL_TRC_BT2020_12,
+    /// The perceptual quantizer of HDR10 and Dolby Vision.
+    smpte2084 = c.AVCOL_TRC_SMPTE2084,
+    /// Hybrid log-gamma.
+    arib_std_b67 = c.AVCOL_TRC_ARIB_STD_B67,
+    _,
+
+    /// Whether the curve reaches past the light of a standard display, so
+    /// that a frame needs tone mapping to show as it was made.
+    pub fn isHighDynamicRange(transfer: ColorTransfer) bool {
+        return transfer == .smpte2084 or transfer == .arib_std_b67;
+    }
+};
+
+/// The red, the green, the blue and the white that a frame's colours are
+/// mixed from.
+pub const ColorPrimaries = enum(c_int) {
+    bt709 = c.AVCOL_PRI_BT709,
+    unspecified = c.AVCOL_PRI_UNSPECIFIED,
+    bt470bg = c.AVCOL_PRI_BT470BG,
+    smpte170m = c.AVCOL_PRI_SMPTE170M,
+    bt2020 = c.AVCOL_PRI_BT2020,
+    /// Display P3.
+    smpte432 = c.AVCOL_PRI_SMPTE432,
     _,
 };
 
@@ -322,6 +421,22 @@ test check {
     try std.testing.expectError(error.InvalidData, check(c.AVERROR_INVALIDDATA));
     try std.testing.expectError(error.DemuxerNotFound, check(c.AVERROR_DEMUXER_NOT_FOUND));
     try std.testing.expectError(error.Unknown, check(c.AVERROR_UNKNOWN));
+}
+
+test "a pixel format says its depth and where its colour differences are" {
+    try std.testing.expectEqual(8, PixelFormat.yuv420p.depth());
+    try std.testing.expectEqual([2]u2{ 1, 1 }, PixelFormat.yuv420p.chromaShift());
+    try std.testing.expectEqual(10, PixelFormat.yuv422p10le.depth());
+    try std.testing.expectEqual([2]u2{ 1, 0 }, PixelFormat.yuv422p10le.chromaShift());
+    try std.testing.expectEqual([2]u2{ 0, 0 }, PixelFormat.yuv444p.chromaShift());
+    try std.testing.expectEqual(12, PixelFormat.yuv420p12le.depth());
+    try std.testing.expect(!PixelFormat.yuv420p.isRgb());
+    try std.testing.expect(PixelFormat.gbrp.isRgb());
+    try std.testing.expect(PixelFormat.pal8.isRgb());
+    try std.testing.expect(PixelFormat.rgba.hasAlpha());
+    try std.testing.expect(PixelFormat.yuva420p.hasAlpha());
+    try std.testing.expect(!PixelFormat.rgb24.hasAlpha());
+    try std.testing.expectEqual(0, PixelFormat.none.depth());
 }
 
 test duration {

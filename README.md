@@ -19,14 +19,20 @@ that builds them.
   reader has one. A file that is decrypted as it streams never has to lie on
   disk.
 - **List the streams** with `Demuxer.stream`: kind, codec, size, frame rate,
-  sample rate, channel layout, duration, and the turn a phone asks for.
+  sample rate, channel layout, duration, the turn a phone asks for, the
+  shape of a pixel, the language and the title of a track, whether the file
+  marks it as the default, and whether it is a cover and no video.
 - **Read packets** with `Demuxer.readPacket`, **decode** them with a
   `Decoder`, **seek** to a time with `Demuxer.seek`, and reach the end with
   `false` and no error.
 - **Read a picture** from a `Frame`: size, pixel format, each plane with its
   stride, color space and range, and its time as a `std.Io.Duration` from the
-  start of its stream.
-- **Convert** a picture to RGBA or NV12 with a `Scaler`, and audio to
+  start of its stream, or from the start of the file with
+  `Decoder.Options.origin`, so that the streams of a file share one clock. A
+  `PixelFormat` says the depth of its samples and where its colour
+  differences are.
+- **Convert** a picture to RGBA, or to two planes at the depth and with the
+  colour differences it has, from NV12 to P416, with a `Scaler`, and audio to
   interleaved `f32` at a rate the caller names with a `Resampler`, both into
   buffers the caller owns.
 - **Play sound at another speed** with a `Tempo`, which takes interleaved

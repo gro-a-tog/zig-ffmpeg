@@ -114,6 +114,40 @@ pub fn colorRange(frame: *const Frame) av.ColorRange {
     return @fromBackingInt(@intCast(av.raw(c.AVFrame, frame.handle).color_range));
 }
 
+/// The curve between the picture's numbers and light.
+pub fn colorTransfer(frame: *const Frame) av.ColorTransfer {
+    return @fromBackingInt(@intCast(av.raw(c.AVFrame, frame.handle).color_trc));
+}
+
+pub fn colorPrimaries(frame: *const Frame) av.ColorPrimaries {
+    return @fromBackingInt(@intCast(av.raw(c.AVFrame, frame.handle).color_primaries));
+}
+
+/// Where the picture's samples of colour differences lie among its luma.
+pub fn chromaLocation(frame: *const Frame) av.ChromaLocation {
+    return @fromBackingInt(@intCast(av.raw(c.AVFrame, frame.handle).chroma_location));
+}
+
+/// The width of one pixel of the picture over its height, or null when
+/// the decoder does not know it. `Demuxer.Stream.Video` has the one the
+/// file says, which a container may know where its stream does not.
+pub fn sampleAspectRatio(frame: *const Frame) ?av.Rational {
+    return av.rational(av.raw(c.AVFrame, frame.handle).sample_aspect_ratio);
+}
+
+/// Whether the picture is two fields, of the odd and of the even rows,
+/// taken at two moments.
+pub fn isInterlaced(frame: *const Frame) bool {
+    return (av.raw(c.AVFrame, frame.handle).flags & c.AV_FRAME_FLAG_INTERLACED) != 0;
+}
+
+/// Whether the decoder found faults in the data of the frame and made
+/// what it could of it.
+pub fn isCorrupt(frame: *const Frame) bool {
+    const pointer = av.raw(c.AVFrame, frame.handle);
+    return (pointer.flags & c.AV_FRAME_FLAG_CORRUPT) != 0 or pointer.decode_error_flags != 0;
+}
+
 /// Whether the frame decodes without any frame before it.
 pub fn isKey(frame: *const Frame) bool {
     return (av.raw(c.AVFrame, frame.handle).flags & c.AV_FRAME_FLAG_KEY) != 0;

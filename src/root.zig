@@ -41,6 +41,9 @@ pub const PixelFormat = av.PixelFormat;
 pub const SampleFormat = av.SampleFormat;
 pub const ColorSpace = av.ColorSpace;
 pub const ColorRange = av.ColorRange;
+pub const ColorTransfer = av.ColorTransfer;
+pub const ColorPrimaries = av.ColorPrimaries;
+pub const ChromaLocation = av.ChromaLocation;
 pub const ChannelLayout = av.ChannelLayout;
 
 /// The release of FFmpeg that the program links, such as "n9.1", as the

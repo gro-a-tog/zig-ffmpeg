@@ -44,6 +44,23 @@ ffmpeg -hide_banner -loglevel error -nostdin $video -t 2 -pix_fmt yuv420p -f yuv
 ff -i av1.ivf $tone $exact -c:v copy -c:a libopus -b:a 48k -ac 2 av1_opus.mkv
 rm av1.ivf
 
+# A small file that says more of itself than the others: pixels that are
+# 32:27 as wide as high, as a wide DVD has them, pictures of ten bits with
+# colour differences for every two samples, which start half a second
+# after the sound, and two sound tracks, of which the file marks the
+# second as the default.
+ff -itsoffset 0.5 -f lavfi -i testsrc2=size=96x64:rate=25 $tone -f lavfi -i sine=frequency=880:sample_rate=48000 \
+    -map 0:v -map 1:a -map 2:a -t 1 -fflags +bitexact -flags:v +bitexact -flags:a +bitexact \
+    -vf setsar=32/27 -c:v libx264 -preset veryfast -threads 1 -g 12 -pix_fmt yuv422p10le \
+    -colorspace bt709 -color_range tv -c:a libopus -b:a 32k -ac 1 \
+    -metadata:s:a:0 language=eng -metadata:s:a:0 title=Main -disposition:a:0 0 \
+    -metadata:s:a:1 language=deu -metadata:s:a:1 title=Kommentar -disposition:a:1 default described.mkv
+# A song with its cover: one picture attached to the sound.
+ff -f lavfi -i testsrc2=size=64x64:rate=1 -frames:v 1 cover.png
+ff $tone -i cover.png -map 0:a -map 1:v -t 1 -fflags +bitexact -flags:a +bitexact -c:a libmp3lame -b:a 32k -ac 1 \
+    -c:v png -id3v2_version 3 -disposition:v attached_pic cover.mp3
+rm cover.png
+
 ff $tone $exact -c:a libvorbis -ac 2 vorbis.ogg
 ff -f lavfi -i sine=frequency=440:sample_rate=44100 $exact -c:a pcm_s16le -ac 2 pcm.wav
 ff -f lavfi -i sine=frequency=440:sample_rate=44100 $exact -c:a flac -ac 2 flac.flac

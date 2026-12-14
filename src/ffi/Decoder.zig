@@ -21,7 +21,8 @@ handle: *Handle,
 /// says which made each frame.
 acceleration: Acceleration,
 time_base: av.Rational,
-/// The timestamp of the stream's first frame, in units of `time_base`.
+/// The timestamp that the times of the frames count from, in units of
+/// `time_base`: that of the stream's first frame, or of the file's.
 start: i64,
 
 pub const Handle = opaque {};
@@ -36,6 +37,17 @@ pub const Options = struct {
     /// codec, and in software when it has none. The device outlives the
     /// decoder.
     vulkan: ?*const vulkan.Device = null,
+    /// What the times of the frames count from.
+    origin: Origin = .stream,
+};
+
+pub const Origin = enum {
+    /// The first frame of the stream, which then has the time zero.
+    stream,
+    /// The start of the file, `Demuxer.start`, as `Demuxer.seek` counts.
+    /// The streams of a file then share one clock: sound that starts half
+    /// a second after the pictures has its first frame at half a second.
+    file,
 };
 
 /// Opens a decoder for stream `stream_index` of `demuxer`. Asserts that
@@ -74,7 +86,10 @@ pub fn init(demuxer: *const Demuxer, stream_index: usize, options: Options) av.E
         .handle = av.handleOf(Handle, context.?),
         .acceleration = acceleration,
         .time_base = .{ .numerator = stream.time_base.num, .denominator = stream.time_base.den },
-        .start = if (stream.start_time == av.no_timestamp) 0 else stream.start_time,
+        .start = switch (options.origin) {
+            .stream => if (stream.start_time == av.no_timestamp) 0 else stream.start_time,
+            .file => if (format.start_time == av.no_timestamp) 0 else c.av_rescale_q(format.start_time, .{ .num = 1, .den = c.AV_TIME_BASE }, stream.time_base),
+        },
     };
 }
 
