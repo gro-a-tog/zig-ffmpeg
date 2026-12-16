@@ -12,8 +12,8 @@
         },
         // Translates FFmpeg's headers to Zig in the build.
         .translate_c = .{
-            .url = "git+https://github.com/gro-a-tog/translate-c#3e64aa22b9979f78ae591a84e4f70dca56963a93",
-            .hash = "translate_c-3.0.0-dev.2-Q_BUWuZ8BwD6wOIMfsck8MaNPL47KOAAH-SLuNDbFQUc",
+            .url = "git+https://github.com/gro-a-tog/translate-c#bf824603bc25a9879913ab1d2571c3dd8053bad0",
+            .hash = "translate_c-3.0.0-dev.2-Q_BUWqN_BwAf71eh0P1I1HW7KAgvCTwTjwbl4-oKQLdc",
         },
     },
     .paths = .{
