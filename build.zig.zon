@@ -20,6 +20,7 @@
         "README.md",
         "build.zig",
         "build.zig.zon",
+        "LICENSE",
         "examples",
         "programs",
         "src",
