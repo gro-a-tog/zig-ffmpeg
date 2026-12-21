@@ -1,22 +1,16 @@
 //! Zig bindings of FFmpeg for a player: open a file, list its streams,
 //! read its packets, decode them, and convert the frames.
 //!
-//! A `Demuxer` reads a file from a path or from a `std.Io.Reader`. A
-//! `Decoder` turns the `Packet`s of one stream into `Frame`s, in software
-//! or on a Vulkan device of the caller's. A `Scaler` converts a picture
-//! to RGBA or NV12 and a `Resampler` converts audio to interleaved floats,
-//! both into buffers of the caller's. A `Tempo` plays those floats faster
-//! or slower at the pitch they have.
+//! A `Demuxer` reads a file from a path or a `std.Io.Reader`. A `Decoder`
+//! turns the `Packet`s of one stream into `Frame`s, in software or on the
+//! caller's Vulkan device. A `Scaler` converts a picture to RGBA or NV12 and
+//! a `Resampler` audio to interleaved floats, into the caller's buffers. A
+//! `Tempo` plays those floats faster or slower at the same pitch.
 //!
-//! FFmpeg allocates what it makes with its own `av_malloc`. A function
-//! takes an allocator only where the bindings themselves allocate, and
-//! each type says what FFmpeg allocates behind it. The bindings keep no
-//! state for the whole process but the level of `log`, since FFmpeg has
-//! one log for the process.
-//!
-//! The files of `src/ffi` hold every use of FFmpeg's C, and no type or
-//! pointer of C's reaches a caller. The package exports no C interface of
-//! its own: a C program links FFmpeg's.
+//! FFmpeg allocates with its own `av_malloc`. A function takes an allocator
+//! only where the bindings allocate. The only process-wide state is the
+//! level of `log`, since FFmpeg has one log for the process. No C type or
+//! pointer reaches a caller.
 
 const std = @import("std");
 const build_options = @import("build_options");

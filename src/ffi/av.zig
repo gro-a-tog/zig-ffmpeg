@@ -153,8 +153,8 @@ pub fn mediaKind(kind: c_int) MediaKind {
     };
 }
 
-/// The codec of a stream. The names are the ones a chat client meets, and
-/// every other codec of FFmpeg keeps its number and its `name`.
+/// The codec of a stream. Only common codecs have a name here; every other
+/// keeps its number and its `name`.
 pub const Codec = enum(u32) {
     none = c.AV_CODEC_ID_NONE,
     h264 = c.AV_CODEC_ID_H264,

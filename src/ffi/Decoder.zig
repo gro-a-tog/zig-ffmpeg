@@ -15,9 +15,8 @@ const c = av.c;
 const Decoder = @This();
 
 handle: *Handle,
-/// What `init` chose to decode with. A stream that the GPU turns down
-/// once it sees the first packet, such as a profile it does not decode,
-/// still comes out of FFmpeg's software decoder, and `Frame.isHardware`
+/// What `init` chose to decode with. FFmpeg falls back to software for a
+/// stream the GPU turns down at its first packet, so `Frame.isHardware`
 /// says which made each frame.
 acceleration: Acceleration,
 time_base: av.Rational,
@@ -34,8 +33,8 @@ pub const Options = struct {
     /// FFmpeg, which starts one for each core.
     thread_count: ?u32 = null,
     /// Decodes on this device when it has a decoder for the stream's
-    /// codec, and in software when it has none. The device outlives the
-    /// decoder.
+    /// codec, and in software when it has none. The device must outlive
+    /// the decoder.
     vulkan: ?*const vulkan.Device = null,
     /// What the times of the frames count from.
     origin: Origin = .stream,
@@ -45,8 +44,7 @@ pub const Origin = enum {
     /// The first frame of the stream, which then has the time zero.
     stream,
     /// The start of the file, `Demuxer.start`, as `Demuxer.seek` counts.
-    /// The streams of a file then share one clock: sound that starts half
-    /// a second after the pictures has its first frame at half a second.
+    /// The streams of a file then share one clock.
     file,
 };
 

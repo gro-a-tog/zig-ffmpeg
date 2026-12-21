@@ -6,8 +6,7 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const os = target.result.os.tag;
 
-    // The options of the build of FFmpeg, passed through to it. Each
-    // default is the build's own.
+    // Passed through to the build of FFmpeg, with its defaults.
     const vulkan = b.option(
         bool,
         "vulkan",
@@ -38,13 +37,11 @@ pub fn build(b: *std.Build) void {
         .gpl = gpl,
     });
 
-    // The build translates the headers that the bindings wrap, and only
-    // the files of src/ffi import the translation.
+    // Only the files of src/ffi import the translation.
     const translated: Translator = .init(b, b.dependency("translate_c", .{}), .{
         .c_source_file = b.path("src/ffi/ffmpeg.h"),
         .target = target,
         .optimize = optimize,
-        // Fields start from zero, as Zig's own translation had them.
         .default_init = true,
     });
     translated.linkLibrary(ffmpeg.artifact("ffmpeg"));
@@ -82,20 +79,17 @@ pub fn build(b: *std.Build) void {
 
     const tests = b.addTest(.{ .name = "ffmpeg", .root_module = module });
     const run_tests = b.addRunArtifact(tests);
-    // The tests open the clips of samples/ and the README by paths from
-    // the build root.
+    // The tests open samples/ and README.md from the build root.
     run_tests.setCwd(b.path("."));
-    // A test that reaches a GPU opens no window, and none may open on the
-    // desktop of whoever runs the tests.
+    // A test that reaches a GPU must open no window on the desktop.
     run_tests.setEnvironmentVariable("WAYLAND_DISPLAY", "no-compositor-serves-this");
     run_tests.removeEnvironmentVariable("DISPLAY");
-    // The tests read the clips and reach a GPU, so a run that passed once
-    // says nothing about the next, and each run asked for is run.
+    // The tests reach a GPU, so a passed run says nothing about the next.
     run_tests.has_side_effects = true;
     const test_step = b.step("test", "Run the tests of the bindings");
     test_step.dependOn(&run_tests.step);
 
-    // The example of the README, compiled as a caller compiles it.
+    // The README's example, built as a caller builds it.
     const example = b.addTest(.{ .name = "example", .root_module = b.createModule(.{
         .root_source_file = b.path("examples/first_picture.zig"),
         .target = target,

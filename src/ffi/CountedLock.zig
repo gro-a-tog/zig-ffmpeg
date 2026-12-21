@@ -17,8 +17,8 @@ pub const init: CountedLock = .{
     .unlock_count = .init(0),
 };
 
-/// The lock as `vulkan.Device.Options` takes it. `counted` outlives the
-/// device.
+/// The lock as `vulkan.Device.Options` takes it. `counted` must outlive
+/// the device.
 pub fn queueLock(counted: *CountedLock) vulkan.Device.QueueLock {
     return .{ .context = counted, .lock = &lock, .unlock = &unlock };
 }

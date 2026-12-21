@@ -170,7 +170,6 @@ test "a file lists its streams" {
         try testing.expectEqualStrings(layout, try std.fmt.bufPrint(&text, "{f}", .{audio.channel_layout}));
     }
 
-    // The stream counts, and a kind the file does not have.
     var demuxer: ffmpeg.Demuxer = try .openPath(testing.allocator, "samples/h264_aac.mp4");
     defer demuxer.deinit();
     try testing.expectEqual(2, demuxer.streamCount());
@@ -225,7 +224,6 @@ test "every picture of a clip decodes, and the first and the last are the system
         }
         try testing.expectEqual(count, decoded);
         try testing.expectEqualStrings(last, &digest);
-        // The end comes again without an error.
         try testing.expect(!try player.next());
     }
 }
@@ -276,12 +274,10 @@ test "a seek lands on the key frame before the time" {
     try testing.expect(try player.next());
     try testing.expectEqual(960, player.frame.time.?.toMilliseconds());
 
-    // From there the rest of the clip plays to its end.
     var rest: usize = 1;
     while (try player.next()) rest += 1;
     try testing.expectEqual(50 - 24, rest);
 
-    // And a seek back to the start plays all of it again.
     try player.demuxer.seek(.zero, .{});
     player.decoder.flush();
     player.has_ended = false;
@@ -318,8 +314,8 @@ test "a picture converts to NV12 and to RGBA in the caller's buffers" {
         }
     }
 
-    // RGBA, with a stride wider than a row. Where the chroma around a
-    // pixel is flat, the pixel is the BT.601 conversion of its numbers.
+    // Where the chroma around a pixel is flat, the pixel is the BT.601
+    // conversion of its numbers.
     const stride = 320 * 4 + 16;
     const rgba = try testing.allocator.alloc(u8, stride * 240);
     defer testing.allocator.free(rgba);
@@ -361,10 +357,8 @@ test "a picture converts to NV12 and to RGBA in the caller's buffers" {
         }
     }
     try testing.expect(checked > 1000);
-    // The padding of each row is untouched.
     try testing.expectEqual(0x5a, rgba[320 * 4]);
 
-    // Another size, and a buffer that is too short for it.
     var small: [160 * 120 * 4]u8 = undefined;
     try scaler.convert(frame, .tight(.rgba, &small, 160, 120));
     try testing.expectEqual(255, small[3]);
@@ -428,7 +422,6 @@ test "a file says its tracks, the shape of its pixels and when each stream start
     try testing.expectEqualStrings("deu", commentary.language.?);
     try testing.expectEqualStrings("Kommentar", commentary.title.?);
     try testing.expect(commentary.is_default);
-    // The one a player plays when the user chose none.
     try testing.expectEqual(2, demuxer.bestStream(.audio).?);
 
     const pictures = demuxer.stream(0);
@@ -521,10 +514,8 @@ test "a picture of ten bits converts to planes of sixteen with nothing lost, and
         }
     }
 
-    // RGBA, with each pixel's colour differences spread and each sum
-    // rounded. Where the colour differences around a pixel are flat, the
-    // pixel is the BT.709 conversion of its numbers, which the frame
-    // names, and another matrix gives another colour.
+    // Where the colour differences around a pixel are flat, the pixel is
+    // the BT.709 conversion of its numbers, which the frame names.
     var accurate: ffmpeg.Scaler = .init(.{ .is_accurate = true });
     defer accurate.deinit();
     var rgba: [96 * 64 * 4]u8 = undefined;
@@ -581,7 +572,6 @@ test "audio converts to interleaved floats at the rate the caller names" {
     // root of two, which is how FFmpeg spreads one channel over two.
     try testing.expectApproxEqAbs(0.125 * std.math.sqrt1_2, peak, 0.005);
 
-    // One channel out of two, and a lower rate.
     const mono = try resampleFirstChannel("samples/flac.flac", .{ .sample_rate = 22050, .channel_count = 1 }, 1);
     defer gpa.free(mono);
     try testing.expect(mono.len >= 44100 - 64 and mono.len <= 44100 + 64);
@@ -596,7 +586,6 @@ test "audio converts to interleaved floats at the rate the caller names" {
         try testing.expect(waves >= 860 and waves <= 900);
     }
 
-    // A buffer too short for a frame leaves the rest for `drain`.
     var player: Player = try .open("samples/pcm.wav", .audio, .{});
     defer player.deinit();
     try testing.expect(try player.next());
@@ -671,15 +660,12 @@ test "sound plays faster and slower at the pitch it has" {
     var peak: f32 = 0;
     for (tone) |sample| peak = @max(peak, @abs(sample));
 
-    // At the file's own rate what comes out is as long as what went in.
     const same = try stretch(tone, 1, 0, 1, 4096);
     defer gpa.free(same);
     try testing.expect(lasts(same, 96000));
     try testing.expectApproxEqAbs(440, wavesPerSecond(same), 2);
 
-    // Twice as fast, the tone lasts one second and is still at 440 Hz. A
-    // sound played faster by taking every other sample would be as long
-    // and have 880 waves.
+    // Twice as fast, the tone lasts one second and stays at 440 Hz.
     const fast = try stretch(tone, 2, 0, 2, 4096);
     defer gpa.free(fast);
     try testing.expect(lasts(fast, 48000));
@@ -688,7 +674,6 @@ test "sound plays faster and slower at the pitch it has" {
     for (fast) |sample| fast_peak = @max(fast_peak, @abs(sample));
     try testing.expectApproxEqAbs(peak, fast_peak, 0.02);
 
-    // Half as fast, it lasts four seconds.
     const slow = try stretch(tone, 0.5, 0, 0.5, 4096);
     defer gpa.free(slow);
     try testing.expect(lasts(slow, 192000));
@@ -701,12 +686,10 @@ test "sound plays faster and slower at the pitch it has" {
     try testing.expect(lasts(turned, 72000));
     try testing.expectApproxEqAbs(440, wavesPerSecond(turned), 2);
 
-    // A buffer shorter than what the filter has ready takes it in parts.
     const parts = try stretch(tone, 2, 0, 2, 64);
     defer gpa.free(parts);
     try testing.expectEqualSlices(f32, fast, parts);
 
-    // Two channels stay two, each moment with both.
     var stereo: ffmpeg.Tempo = try .init(.{ .sample_rate = 48000, .channel_count = 2, .rate = 2 });
     defer stereo.deinit();
     const pairs = try gpa.alloc(f32, 9600 * 2);
@@ -770,7 +753,7 @@ test "a file reads from a reader that hands out one byte at a time" {
     var expected: Expected = try .load();
     defer expected.deinit();
 
-    // Without a seek, from a file whose index stands at its start.
+    // A file whose index stands at its start needs no seek.
     {
         const data = try std.Io.Dir.cwd().readFileAlloc(testing.io, "samples/h264_aac.mp4", gpa, .unlimited);
         defer gpa.free(data);
@@ -787,8 +770,7 @@ test "a file reads from a reader that hands out one byte at a time" {
         try testing.expectEqual(data.len, reader.position);
     }
 
-    // With a seek, from a file whose index stands at its end, and a seek
-    // in time afterwards.
+    // A file whose index stands at its end needs a seek.
     {
         const data = try std.Io.Dir.cwd().readFileAlloc(testing.io, "samples/h264_pcm.mov", gpa, .unlimited);
         defer gpa.free(data);
@@ -806,7 +788,6 @@ test "a file reads from a reader that hands out one byte at a time" {
         try testing.expectEqual(960, player.frame.time.?.toMilliseconds());
     }
 
-    // From a real file, through std's reader of it.
     {
         const file = try std.Io.Dir.cwd().openFile(testing.io, "samples/vp9_opus.webm", .{});
         defer file.close(testing.io);
@@ -825,7 +806,6 @@ test "a reader that fails halfway ends in error.ReadFailed" {
     const data = try std.Io.Dir.cwd().readFileAlloc(testing.io, "samples/h264_aac.mp4", gpa, .unlimited);
     defer gpa.free(data);
 
-    // The failure comes while the packets are read.
     {
         var reader: SlowReader = .init(data, data.len / 2);
         var player: Player = try .init(try ffmpeg.Demuxer.openReader(gpa, reader.source(), .{ .buffer_len = 4096 }), .video, .{});
@@ -838,11 +818,9 @@ test "a reader that fails halfway ends in error.ReadFailed" {
         };
         try testing.expectEqual(error.ReadFailed, result);
         try testing.expect(count > 0 and count < 50);
-        // The failure stays.
         try testing.expectError(error.ReadFailed, player.demuxer.readPacket(&player.packet));
     }
 
-    // The failure comes while the file is opened.
     {
         var reader: SlowReader = .init(data, 100);
         try testing.expectError(error.ReadFailed, ffmpeg.Demuxer.openReader(gpa, reader.source(), .{}));
@@ -852,7 +830,6 @@ test "a reader that fails halfway ends in error.ReadFailed" {
 test "a file that cannot be opened says why" {
     const gpa = testing.allocator;
     try testing.expectError(error.FileNotFound, ffmpeg.Demuxer.openPath(gpa, "samples/no-such-clip.mp4"));
-    // A shell script is no media file.
     try testing.expectError(error.InvalidData, ffmpeg.Demuxer.openPath(gpa, "samples/make.sh"));
     var empty: SlowReader = .init("", null);
     try testing.expectError(error.InvalidData, ffmpeg.Demuxer.openReader(gpa, empty.source(), .{}));
@@ -897,8 +874,8 @@ test "H.264 decodes on a Vulkan device of the caller's, to the pictures of the s
     if (!ffmpeg.vulkan.enabled) return error.SkipZigTest;
     const gpa = testing.allocator;
 
-    // FFmpeg makes a device, and the test hands its handles in as a
-    // renderer would hand in its own.
+    // The test hands in the handles of a device FFmpeg made, as a renderer
+    // would hand in its own.
     var made = ffmpeg.vulkan.Device.create() catch |err| {
         std.debug.print("no Vulkan device ({t}), so the Vulkan test is skipped\n", .{err});
         return error.SkipZigTest;
@@ -952,7 +929,6 @@ test "H.264 decodes on a Vulkan device of the caller's, to the pictures of the s
         try testing.expect(image.semaphore != .null);
         try testing.expect(image.format != 0);
 
-        // The numbers of the GPU's picture are the software decoder's.
         try frame.download(&downloaded);
         try testing.expectEqual(ffmpeg.PixelFormat.nv12, downloaded.pixelFormat());
         try scaler.convert(&software.frame, want);
@@ -966,8 +942,8 @@ test "H.264 decodes on a Vulkan device of the caller's, to the pictures of the s
     try testing.expectEqual(50, count);
     try testing.expect(!try software.next());
 
-    // The device has no decoder for VP8, so the same options decode it
-    // in software, and the decoder says so.
+    // The device has no decoder for VP8, so the decoder falls back to
+    // software.
     try testing.expect(!device.canDecode(.vp8));
     var fallback: Player = try .open("samples/vp8_vorbis.webm", .video, .{ .vulkan = &device });
     defer fallback.deinit();
@@ -1004,8 +980,7 @@ test "FFmpeg takes the caller's lock around each submission to a queue" {
         while (try hardware.next()) count += 1;
         try testing.expectEqual(50, count);
     }
-    // Each picture is at least one submission, and every lock was given
-    // back by the time the decoder and the device are gone.
+    // Each picture is at least one submission.
     const lock_count = counted.lock_count.load(.monotonic);
     try testing.expect(lock_count >= 50);
     try testing.expectEqual(lock_count, counted.unlock_count.load(.monotonic));

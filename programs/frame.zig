@@ -5,8 +5,8 @@
 //!
 //!     frame [--vulkan] FILE SECONDS OUT.ppm
 //!
-//! The picture is written as the decoder gives it. A file that asks for a
-//! turn, which `streams` prints, is not turned.
+//! The picture is written as decoded, without the rotation the file may
+//! ask for.
 
 const std = @import("std");
 const ffmpeg = @import("ffmpeg");

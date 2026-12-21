@@ -17,15 +17,15 @@ pub const Seek = struct {
     /// formats need it to find their index.
     size: ?u64 = null,
     /// Makes the next read of `reader` start at `offset` bytes from the
-    /// start of the file. It finds the state it needs from `reader`, as an
-    /// implementation of `std.Io.Reader` finds its own with
+    /// start of the file. It finds its state from `reader` with
     /// `@fieldParentPtr`.
     seekToFn: *const fn (reader: *std.Io.Reader, offset: u64) SeekError!void,
 };
 
 pub const SeekError = error{SeekFailed};
 
-/// Reads from a file and seeks in it. `file_reader` outlives the demuxer.
+/// Reads from a file and seeks in it. `file_reader` must outlive the
+/// demuxer.
 pub fn fromFile(file_reader: *std.Io.File.Reader) Source {
     return .{
         .reader = &file_reader.interface,

@@ -1,21 +1,13 @@
 //! Plays sound faster or slower at the pitch it has, through the filter
 //! `atempo` of libavfilter.
 //!
-//! A `Tempo` takes interleaved 32-bit floats, as a `Resampler` writes
-//! them, and gives interleaved floats at the same sample rate and with
-//! the same channels: half as many at a rate of 2, and twice as many at a
-//! rate of a half. `write` hands samples in, `read` takes out what the
-//! filter has ready, and `finish` ends the sound, after which `read`
-//! gives what the filter held back.
-//!
-//! The filter holds back a few hundredths of a second of sound, which it
-//! needs to join one stretch of a wave to the next. Sound that jumps to
-//! another place of its file starts a new `Tempo`, since what the old one
-//! holds is sound of the place left.
+//! Takes interleaved 32-bit floats, as a `Resampler` writes them, and gives
+//! interleaved floats at the same sample rate and channels: half as many at
+//! a rate of 2. The filter holds back a few hundredths of a second, so sound
+//! that jumps to another place of its file needs a new `Tempo`.
 //!
 //! FFmpeg allocates the filters with `av_malloc` at `init`, and a buffer
-//! for the samples of each `write` and of each run that `read` takes from
-//! the filter.
+//! for each `write` and for each run that `read` takes from the filter.
 
 const std = @import("std");
 const av = @import("av.zig");
@@ -40,9 +32,8 @@ pub const Graph = opaque {};
 pub const Filter = opaque {};
 pub const Run = opaque {};
 
-/// The slowest and the fastest that `atempo` plays, `YAE_ATEMPO_MIN` and
-/// `YAE_ATEMPO_MAX` of FFmpeg's `libavfilter/af_atempo.c`, which no
-/// header gives.
+/// The slowest and the fastest that `atempo` plays: `YAE_ATEMPO_MIN` and
+/// `YAE_ATEMPO_MAX` of `libavfilter/af_atempo.c`, which no header gives.
 pub const min_rate: f32 = 0.5;
 pub const max_rate: f32 = 100;
 

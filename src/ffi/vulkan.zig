@@ -68,29 +68,28 @@ pub const Device = struct {
         physical_device: PhysicalDevice,
         logical_device: LogicalDevice,
         get_instance_proc_addr: GetInstanceProcAddr,
-        /// The extensions the instance was created with. The strings
+        /// The extensions the instance was created with. The strings must
         /// outlive the device.
         instance_extensions: []const [*:0]const u8 = &.{},
         /// The extensions the device was created with. FFmpeg decodes
-        /// with the video extensions it finds here. The strings outlive
-        /// the device.
+        /// with the video extensions it finds here. The strings must
+        /// outlive the device.
         device_extensions: []const [*:0]const u8,
         /// The families FFmpeg may use. Decoding needs one with
         /// `video_decode`, and FFmpeg takes the codecs of that family
         /// from the physical device.
         queue_families: []const QueueFamily,
-        /// The caller's lock on each queue, which FFmpeg then takes
-        /// around every submission in place of a lock of its own, so that
-        /// the caller and FFmpeg can submit to one queue. Null leaves
-        /// FFmpeg its own locks, and the caller then submits to no queue
-        /// of a family it lists here.
+        /// The caller's lock on each queue, which FFmpeg takes around
+        /// every submission in place of its own, so that both can submit to
+        /// one queue. Null leaves FFmpeg its own locks, and the caller must
+        /// then submit to no queue of a family listed here.
         queue_lock: ?QueueLock = null,
     };
 
     /// A lock on the queues of the device that the caller and FFmpeg
     /// share. FFmpeg calls both from its decoding threads.
     pub const QueueLock = struct {
-        /// Passed back to both functions. It outlives the device.
+        /// Passed back to both functions. It must outlive the device.
         context: ?*anyopaque,
         lock: *const fn (context: ?*anyopaque, queue_family: u32, index: u32) void,
         unlock: *const fn (context: ?*anyopaque, queue_family: u32, index: u32) void,
@@ -109,7 +108,7 @@ pub const Device = struct {
         shared.queue_lock.unlock(shared.queue_lock.context, queue_family, index);
     }
 
-    /// Wraps a device of the caller's, which outlives this and every
+    /// Wraps a device of the caller's, which must outlive this and every
     /// decoder on it. FFmpeg destroys nothing the caller made. `gpa`
     /// holds the lists of names for FFmpeg.
     pub fn init(gpa: Allocator, wrapped: Options) (av.Error || Allocator.Error)!Device {
@@ -240,11 +239,9 @@ pub const Picture = struct {
     frames: *FramesHandle,
     width: u32,
     height: u32,
-    /// The size of each image, which is the picture's rounded up to the
-    /// blocks the codec works in: 1088 rows for a picture of 1080 in
-    /// H.264. The picture is the top-left part of the image, so a caller
-    /// that samples the image samples `width / image_width` of it across
-    /// and `height / image_height` down.
+    /// The size of each image: the picture's, rounded up to the blocks the
+    /// codec works in, such as 1088 rows for 1080 in H.264. The picture is
+    /// the top-left part of the image.
     image_width: u32,
     image_height: u32,
     /// The layout the picture would have in memory, which says what the

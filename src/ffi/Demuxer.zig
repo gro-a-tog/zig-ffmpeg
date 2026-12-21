@@ -116,7 +116,7 @@ pub fn openPath(gpa: Allocator, path: []const u8) (av.Error || Allocator.Error)!
     return demuxer;
 }
 
-/// Opens the file that `source` reads. The reader of `source` outlives
+/// Opens the file that `source` reads. The reader of `source` must outlive
 /// the demuxer. A reader that fails gives `error.ReadFailed`, here and in
 /// every later call that reads.
 pub fn openReader(gpa: Allocator, source: Source, options: ReaderOptions) (av.Error || Allocator.Error)!Demuxer {
@@ -174,8 +174,8 @@ pub fn duration(demuxer: *const Demuxer) ?std.Io.Duration {
 }
 
 /// When the first frame of the file's earliest stream is shown, on the
-/// file's own clock, which need not start at zero: a transport stream's
-/// mostly does not. Null when the file does not say.
+/// file's own clock, which need not start at zero. Null when the file does
+/// not say.
 pub fn start(demuxer: *const Demuxer) ?std.Io.Duration {
     return av.duration(av.raw(c.AVFormatContext, demuxer.handle).start_time, .{ .num = 1, .den = c.AV_TIME_BASE });
 }
