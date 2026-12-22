@@ -1,9 +1,6 @@
-//! A packet: the compressed data of one video frame or of a few audio
-//! frames, as `Demuxer.readPacket` takes it from a file and
-//! `Decoder.send` gives it to a decoder.
-//!
-//! FFmpeg allocates the packet and its data itself, with `av_malloc`, so
-//! no allocator is passed.
+//! The compressed data of one video frame or a few audio frames, as
+//! `Demuxer.readPacket` reads it and `Decoder.send` takes it. FFmpeg
+//! allocates the packet and its data with `av_malloc`.
 
 const std = @import("std");
 const av = @import("av.zig");

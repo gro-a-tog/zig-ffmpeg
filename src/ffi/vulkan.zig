@@ -1,9 +1,7 @@
-//! Decoding on a Vulkan device, and the images of a frame decoded there.
-//!
-//! The bindings name no type of Vulkan's headers: a caller has its own
-//! translation of them, and Zig would not take one translation's handle
-//! for another's. A handle crosses as a number, `@intFromPtr` of the
-//! caller's handle one way and `@ptrFromInt` the other.
+//! Decoding on a Vulkan device, and the images of a frame decoded there. No
+//! type of Vulkan's headers crosses the bindings, since Zig would not take one
+//! translation's handle for another's: a handle crosses as a number,
+//! `@intFromPtr` of the caller's handle one way and `@ptrFromInt` the other.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;

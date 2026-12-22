@@ -1,10 +1,8 @@
-//! Converts decoded audio to interleaved 32-bit floats at a rate the
-//! caller names, into buffers of the caller's, through libswresample.
-//!
-//! FFmpeg allocates the state of a conversion itself, with `av_malloc`,
-//! at the first frame and again when the frames change rate, format or
-//! channels. A conversion of frames that stay the same allocates nothing
-//! as long as each call's buffer holds what `outputBound` says.
+//! Converts decoded audio to interleaved 32-bit floats at a rate the caller
+//! names, into the caller's buffers, through libswresample. FFmpeg allocates
+//! the conversion's state with `av_malloc` at the first frame and when the
+//! frames change rate, format or channels. Otherwise nothing is allocated
+//! while each buffer holds what `outputBound` says.
 
 const std = @import("std");
 const av = @import("av.zig");

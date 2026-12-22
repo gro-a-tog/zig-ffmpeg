@@ -1,7 +1,5 @@
-//! Decodes the packets of one stream into frames.
-//!
-//! FFmpeg allocates the decoder, its threads and its frames itself, with
-//! `av_malloc`, so no allocator is passed.
+//! Decodes the packets of one stream into frames. FFmpeg allocates the
+//! decoder, its threads and its frames with `av_malloc`.
 
 const std = @import("std");
 const av = @import("av.zig");

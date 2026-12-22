@@ -1,13 +1,8 @@
-//! Plays sound faster or slower at the pitch it has, through the filter
-//! `atempo` of libavfilter.
-//!
-//! Takes interleaved 32-bit floats, as a `Resampler` writes them, and gives
-//! interleaved floats at the same sample rate and channels: half as many at
-//! a rate of 2. The filter holds back a few hundredths of a second, so sound
-//! that jumps to another place of its file needs a new `Tempo`.
-//!
-//! FFmpeg allocates the filters with `av_malloc` at `init`, and a buffer
-//! for each `write` and for each run that `read` takes from the filter.
+//! Plays sound faster or slower at the same pitch, through libavfilter's
+//! `atempo`, on interleaved 32-bit floats as a `Resampler` writes them. The
+//! filter holds back a few hundredths of a second, so sound that jumps to
+//! another place of its file needs a new `Tempo`. FFmpeg allocates the
+//! filters at `init` and a buffer for each `write` and each run `read` takes.
 
 const std = @import("std");
 const av = @import("av.zig");

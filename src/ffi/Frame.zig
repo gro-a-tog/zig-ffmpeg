@@ -1,8 +1,6 @@
-//! A decoded frame: one picture of a video stream, or a run of samples of
-//! an audio stream, as `Decoder.receive` fills it.
-//!
-//! FFmpeg allocates the frame and its buffers itself, with `av_malloc`
-//! and from the pools of its decoders, so no allocator is passed.
+//! A decoded frame: one picture of a video stream, or a run of samples of an
+//! audio stream, as `Decoder.receive` fills it. FFmpeg allocates the frame
+//! and its buffers with `av_malloc` and from its decoders' pools.
 
 const std = @import("std");
 const build_options = @import("build_options");

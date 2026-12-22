@@ -1,9 +1,7 @@
-//! FFmpeg's log, sent to `std.log` under the scope `ffmpeg`.
-//!
-//! FFmpeg has one log for the process, and its callback takes no context
-//! pointer, so the level is process-wide state. It starts quiet: failures
-//! reach a caller as errors, and messages reach `std.log` only once
-//! `setLevel` asks for them.
+//! FFmpeg's log, sent to `std.log` under the scope `ffmpeg`. FFmpeg has one
+//! log for the process and its callback takes no context, so the level is
+//! process-wide. It starts quiet: failures reach a caller as errors, and
+//! messages reach `std.log` only once `setLevel` asks for them.
 
 const std = @import("std");
 const av = @import("av.zig");

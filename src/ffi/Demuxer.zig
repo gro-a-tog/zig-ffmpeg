@@ -1,8 +1,6 @@
-//! Reads a media file: finds its streams and hands out their packets.
-//!
-//! FFmpeg allocates the demuxer and everything it reads with `av_malloc`.
-//! The allocator a demuxer takes holds only what the bindings keep beside
-//! it.
+//! Reads a media file: finds its streams and hands out their packets. FFmpeg
+//! allocates the demuxer and what it reads with `av_malloc`. The allocator a
+//! demuxer takes holds only what the bindings keep beside it.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;

@@ -1,11 +1,7 @@
-//! Converts decoded pictures to RGBA, or to two planes of luma and of
-//! pairs of colour differences, into buffers of the caller's, through
-//! libswscale.
-//!
-//! FFmpeg allocates the tables of a conversion itself, with `av_malloc`,
-//! at the first picture and again when the pictures change size or
-//! format, or the place of their colour differences. A conversion of
-//! pictures that stay the same allocates nothing.
+//! Converts decoded pictures to RGBA, or to a plane of luma and a plane of
+//! colour-difference pairs, into the caller's buffers, through libswscale.
+//! FFmpeg allocates the conversion's tables with `av_malloc` at the first
+//! picture and when the pictures change size, format or chroma location.
 
 const std = @import("std");
 const av = @import("av.zig");

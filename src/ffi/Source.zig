@@ -1,9 +1,7 @@
-//! Where `Demuxer.openReader` reads a file from: a `std.Io.Reader`, and
-//! the way to seek in it when it has one.
-//!
-//! A source that cannot seek plays from the start to the end. FFmpeg then
-//! reads no index that stands at the end of a file, so an MP4 written
-//! without `faststart` may not open, and `Demuxer.seek` fails.
+//! Where `Demuxer.openReader` reads a file from: a `std.Io.Reader`, and the
+//! way to seek in it when it has one. Without a seek the file plays from
+//! start to end: FFmpeg reads no index at the end of a file, so an MP4
+//! written without `faststart` may not open, and `Demuxer.seek` fails.
 
 const std = @import("std");
 

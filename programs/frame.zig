@@ -1,12 +1,8 @@
-//! Writes the picture that a video shows at a given time as a PPM file,
-//! which holds the size and then three bytes for each pixel. With
-//! `--vulkan` the picture is decoded on a GPU where it can be and copied
-//! back.
+//! Writes the picture a video shows at a given time as a PPM file, as
+//! decoded and without the rotation the file may ask for. `--vulkan` decodes
+//! on a GPU where it can.
 //!
 //!     frame [--vulkan] FILE SECONDS OUT.ppm
-//!
-//! The picture is written as decoded, without the rotation the file may
-//! ask for.
 
 const std = @import("std");
 const ffmpeg = @import("ffmpeg");
