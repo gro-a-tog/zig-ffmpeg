@@ -7,13 +7,13 @@
     .dependencies = .{
         // The build of FFmpeg 9.1 that the bindings wrap.
         .ffmpeg = .{
-            .url = "git+https://github.com/gro-a-tog/ffmpeg#2447211ee3787fcbc5b9b7dbd8a8b16f3e9fe85e",
-            .hash = "ffmpeg-10.0.0-unreleased+9.1-WyA08J3DgQQHBitewyocASTMl3ufTOcqS4u7fGJQdO6a",
+            .url = "git+https://github.com/gro-a-tog/ffmpeg#03aeb99b01b0af8a32fb00bbaa98485ce8d136d6",
+            .hash = "ffmpeg-10.0.0-unreleased+9.1-WyA08HPEgQS3I9V3rlDuQ0Yom0usA6lIQYm8ouu8eT5G",
         },
         // Translates FFmpeg's headers to Zig in the build.
         .translate_c = .{
-            .url = "git+https://github.com/gro-a-tog/translate-c#bf824603bc25a9879913ab1d2571c3dd8053bad0",
-            .hash = "translate_c-3.0.0-dev.2-Q_BUWqN_BwAf71eh0P1I1HW7KAgvCTwTjwbl4-oKQLdc",
+            .url = "git+https://github.com/gro-a-tog/translate-c#b31e8bf4a8a96f1d94f381afbaaf9bc89d6881d1",
+            .hash = "translate_c-3.0.0-dev.2-Q_BUWl-EBwC8c2qv2dhavG4I-HFa1OGyd5DH_C2dTTPY",
         },
     },
     .paths = .{
