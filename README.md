@@ -9,9 +9,9 @@ repository, which builds it from source with `zig build`. That is the only
 FFmpeg dependency, and no system FFmpeg is needed. A project that wants
 FFmpeg only as a C library can depend on that repository alone.
 
-zig-ffmpeg follows Zig master. This version is tested with 0.18.0-dev.2015
-([x86_64 Linux](https://ziglang.org/builds/zig-x86_64-linux-0.18.0-dev.2015+515fccac4.tar.xz)),
-the newest build on ziglang.org on 2026-12-24.
+zig-ffmpeg follows Zig master. This version is tested with 0.18.0-dev.2034
+([x86_64 Linux](https://ziglang.org/builds/zig-x86_64-linux-0.18.0-dev.2034+ae71867f6.tar.xz)),
+the newest build on ziglang.org on 2026-12-28.
 
 ## Features
 
